@@ -11,6 +11,7 @@ from opsbench import __version__
 from opsbench.core import META_FILE, TASK_FILE
 from opsbench.harness import format_summary, run_instance, summarise, write_workspace
 from opsbench.registry import FAMILIES, get_family
+from opsbench.report import build_report, format_instance_detail, format_plan, format_report, instance_detail, plan
 from opsbench.splits import SPLITS, iter_instances, make_instance, manifest, secret_commitment
 
 
@@ -58,23 +59,71 @@ def cmd_run(args: argparse.Namespace) -> int:
     command = args.agent.replace("{python}", sys.executable)
     instances = list(iter_instances(args.split, args.family or None, args.per_family, _read_secret(args.secret_file)))
     out = Path(args.out) if args.out else None
+    sink = None
     if out:
         out.mkdir(parents=True, exist_ok=True)
+        # Written as each instance finishes, so an interrupted run keeps what it graded.
+        sink = (out / "results.jsonl").open("w", encoding="utf-8")
     results = []
-    for k, inst in enumerate(instances, 1):
-        result = run_instance(inst, command, args.timeout, args.pass_env, out / "logs" if out else None)
-        results.append(result)
-        flag = "PASS" if result.passed else ("ERR " if result.error else "    ")
-        print(f"[{k:>3}/{len(instances)}] {flag} {result.score:6.3f}  {inst.instance_id}", flush=True)
+    try:
+        for k, inst in enumerate(instances, 1):
+            result = run_instance(
+                inst,
+                command,
+                args.timeout,
+                args.pass_env,
+                log_dir=out / "logs" if out else None,
+                answer_dir=out / "answers" if out else None,
+            )
+            results.append(result)
+            if sink is not None:
+                sink.write(json.dumps(result.to_dict(), sort_keys=True, ensure_ascii=False) + "\n")
+                sink.flush()
+            flag = "PASS" if result.passed else ("ERR " if result.error else "    ")
+            print(f"[{k:>3}/{len(instances)}] {flag} {result.score:6.3f}  {inst.instance_id}", flush=True)
+    finally:
+        if sink is not None:
+            sink.close()
     summary = summarise(results)
     print()
     print(format_summary(summary))
     if out:
-        with (out / "results.jsonl").open("w", encoding="utf-8") as fh:
-            for r in results:
-                fh.write(json.dumps(r.to_dict(), sort_keys=True, ensure_ascii=False) + "\n")
         (out / "summary.json").write_text(json.dumps({"agent": args.agent, "split": args.split, **summary}, indent=2) + "\n")
         print(f"\nresults written to {out}")
+    return 0
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    instances = iter_instances(args.split, args.family or None, args.per_family, _read_secret(args.secret_file))
+    p = plan(instances)
+    print(json.dumps(p, indent=2) if args.json else format_plan(p))
+    return 0
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    results_dir = Path(args.results_dir)
+    try:
+        if args.instance:
+            detail = instance_detail(results_dir, args.instance)
+            workspace = None
+            if args.workspace:
+                family, split, index = _parse_instance_id(args.instance)
+                if split != "public":
+                    raise SystemExit("--workspace only works for public-split instances")
+                out = Path(args.workspace)
+                out.mkdir(parents=True, exist_ok=True)
+                write_workspace(make_instance(family, split, index), out)
+                workspace = str(out)
+            if args.json:
+                print(json.dumps({**detail, "workspace": workspace}, indent=2, ensure_ascii=False))
+            else:
+                print(format_instance_detail(detail, workspace))
+        else:
+            rep = build_report(results_dir)
+            print(json.dumps(rep, indent=2, ensure_ascii=False) if args.json else format_report(rep, args.max_failures))
+    except (FileNotFoundError, KeyError) as exc:
+        print(f"error: {exc.args[0]}", file=sys.stderr)
+        return 2
     return 0
 
 
@@ -157,6 +206,20 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--out", help="folder for results.jsonl, summary.json and agent logs")
     split_args(sp)
     sp.set_defaults(func=cmd_run)
+
+    sp = sub.add_parser("plan", help="show what a run would cover and roughly how much text the agent reads")
+    sp.add_argument("--family", action="append", help="limit to a family (repeatable)")
+    sp.add_argument("--json", action="store_true")
+    split_args(sp)
+    sp.set_defaults(func=cmd_plan)
+
+    sp = sub.add_parser("report", help="summarise a results folder and list every failed check")
+    sp.add_argument("results_dir", help="folder written by `opsbench run --out`")
+    sp.add_argument("--instance", help="show one instance in detail, e.g. gst_audit-public-002")
+    sp.add_argument("--workspace", help="with --instance: also write that instance's documents here (public split only)")
+    sp.add_argument("--max-failures", type=int, default=30, help="failures listed in the text report (default 30)")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_report)
 
     sp = sub.add_parser("verify", help="check the reference solver, determinism and the manifest")
     sp.add_argument("--family", action="append")

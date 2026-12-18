@@ -6,7 +6,8 @@ For every instance the harness:
    temporary directory; the ground truth is never written there;
 2. runs the agent command with that directory as its working directory, a
    scrubbed environment and a wall-clock timeout;
-3. reads ``answer.json`` from the directory, grades it, and deletes the directory.
+3. reads ``answer.json`` from the directory, grades it, optionally keeps a copy of
+   the raw answer, and deletes the directory.
 
 Process isolation here is a clean directory plus a separate process. It is not a
 security sandbox: for untrusted agents, run the harness inside a container with
@@ -87,6 +88,7 @@ def run_instance(
     timeout: float = 300.0,
     pass_env: Iterable[str] = (),
     log_dir: Path | None = None,
+    answer_dir: Path | None = None,
 ) -> RunResult:
     family = get_family(instance.family)
     started = time.monotonic()
@@ -118,6 +120,10 @@ def run_instance(
         except OSError as exc:
             error = f"could not start agent: {exc}"
         answer_path = workdir / ANSWER_FILE
+        if answer_dir is not None and answer_path.is_file():
+            # Keep the raw answer (even an invalid one) so a failure can be explained later.
+            answer_dir.mkdir(parents=True, exist_ok=True)
+            (answer_dir / f"{instance.instance_id}.json").write_bytes(answer_path.read_bytes())
         if error is None:
             if not answer_path.exists():
                 error = f"agent did not write {ANSWER_FILE}"
