@@ -26,8 +26,21 @@ make lint test verify
 3. Run `make test verify`. The suite checks that the reference solver passes every public instance,
    that empty and malformed answers don't crash or score, that generation is deterministic, and that
    perturbed answers earn partial credit.
-4. Adding a family changes the public split: run `make manifest`, bump the version in `pyproject.toml`
-   and `src/opsbench/__init__.py`, and note it in `CHANGELOG.md`.
+4. Adding a family changes the public split: run `make manifest`, bump the version (see below), and
+   note it in `CHANGELOG.md`.
+
+## Releasing a version
+
+The version appears in five places, and `tests/test_plugin.py` fails if they disagree: `pyproject.toml`,
+`src/opsbench/__init__.py`, `CITATION.cff`, `plugins/opsbench/.claude-plugin/plugin.json`, and
+`PLUGIN_VERSION` and `DEFAULT_SOURCE` in `plugins/opsbench/scripts/opsbench_plugin.py`. The plugin installs
+the tagged release, so tag the release commit `vX.Y.Z` and push the tag.
+
+## Changing the plugin
+
+Run `claude plugin validate --strict plugins/opsbench` and `claude plugin validate --strict .` (CI does the
+same), and try it in a session with `claude --plugin-dir plugins/opsbench`. Keep the launcher on the standard
+library, keep model runs behind `--yes`, and never give it a way to read the hidden-split secret.
 
 ## Reporting a wrong label
 
@@ -37,6 +50,7 @@ the answer is and why, quoting the relevant document lines.
 ## Submitting results
 
 Include the exact agent command or code, model id and date, `summary.json`, and the OpsBench version.
+Runs made with the plugin record all of these in `run.json` next to the results.
 
 ## Commit style
 

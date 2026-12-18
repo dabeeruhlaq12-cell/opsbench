@@ -115,6 +115,22 @@ opsbench verify --manifest MANIFEST.public.sha256        # reproduce the public 
 pytest                                                   # full test suite
 ```
 
+## Run it from Claude Code
+
+OpsBench ships a [Claude Code plugin](plugins/opsbench/README.md) that installs the benchmark, estimates a run
+before it spends anything, scores a Claude agent on the public split, and explains every failed check:
+
+```
+/plugin install opsbench --marketplace dabeeruhlaq12-cell/opsbench
+/opsbench:setup
+/opsbench:run api --model <model-id>       # or: /opsbench:run claude-code
+/opsbench:explain
+```
+
+On Claude Code versions before 2.1.275, run `/plugin marketplace add dabeeruhlaq12-cell/opsbench` and then
+`/plugin install opsbench@opsbench`. Your API key stays in your shell; see the
+[plugin README](plugins/opsbench/README.md#give-it-an-api-key).
+
 ## Evaluating your agent
 
 An agent is any command. For each instance the harness:
@@ -127,17 +143,28 @@ An agent is any command. For each instance the harness:
 
 ```bash
 opsbench run --agent "python my_agent.py" --timeout 600 --out results/my-agent
-opsbench run --agent "{python} examples/claude_agent.py" \
+pip install -e ".[claude]"
+opsbench run --agent "{python} -m opsbench.agents.claude_api" \
     --pass-env ANTHROPIC_API_KEY --pass-env OPSBENCH_MODEL --family gst_audit --out results/claude
+opsbench report results/claude                     # scores, token usage, every failed check
+opsbench report results/claude --instance gst_audit-public-002 --workspace /tmp/ws
 ```
 
-`{python}` expands to the interpreter running OpsBench. Results go to `results.jsonl` (one graded
-instance per line, with every check) and `summary.json` (by family and difficulty), plus one log
-per instance with the agent's stdout and stderr.
+`{python}` expands to the interpreter running OpsBench. With `--out`, results go to `results.jsonl` (one graded
+instance per line, with every check, written as each instance finishes) and `summary.json` (by family and
+difficulty), plus each agent's raw `answer.json` under `answers/` and its stdout and stderr under `logs/`.
+`opsbench plan` shows how many instances a selection covers and roughly how many input tokens they hold.
 
-[`examples/claude_agent.py`](examples/claude_agent.py) is a deliberately simple single-call
-adapter: it pastes every document into one prompt and asks for the JSON. It is a starting point,
-not a tuned baseline.
+Two Claude agents come with the package. Both are deliberately simple starting points, not tuned baselines:
+
+* [`opsbench.agents.claude_api`](src/opsbench/agents/claude_api.py) pastes every document into one Messages API
+  call and asks for the JSON. Set `OPSBENCH_MODEL` to the model id.
+* [`opsbench.agents.claude_code`](src/opsbench/agents/claude_code.py) runs a headless Claude Code session in
+  the workspace with file tools only (no shell, web or MCP servers), so the model can read documents one at a
+  time and revise.
+
+Both print one `OPSBENCH_USAGE` line with the token counts the API reported, which `opsbench report` adds up.
+`examples/claude_agent.py` still works and now calls `claude_api`.
 
 ## Results
 
@@ -193,10 +220,13 @@ src/opsbench/
   names.py           Invented firm, person and place names
   splits.py          Seeding, public/hidden splits, manifests, secret commitment
   harness.py         Runs agent commands in temporary workspaces and grades them
+  report.py          `opsbench plan` and `opsbench report`
   cli.py             `opsbench` command
   families/          One module per task family (generate, solve, grade)
-  agents/            null and reference baseline agents
-examples/            Example model adapter
+  agents/            null and reference baselines; claude_api and claude_code agents
+plugins/opsbench/    Claude Code plugin: skills and a standard-library launcher
+.claude-plugin/      Marketplace manifest, so the repository installs as a plugin source
+examples/            Example model adapter (kept for compatibility)
 tests/               pytest suite (run in CI)
 docs/                Families, related work, hidden split
 ```
