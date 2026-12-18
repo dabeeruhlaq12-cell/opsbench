@@ -38,3 +38,30 @@ jobs:
         run: opsbench verify --manifest MANIFEST.public.sha256
       - name: End-to-end harness run with the reference agent
         run: opsbench run --agent "{python} -m opsbench.agents.reference" --out results/reference
+
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # Used only for its offline manifest validator; no model is called.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.353
+      - name: Validate the plugin and the marketplace
+        run: |
+          claude plugin validate --strict plugins/opsbench
+          claude plugin validate --strict .
+      - name: Launcher smoke test (fresh environment, reference agent)
+        env:
+          L: plugins/opsbench/scripts/opsbench_plugin.py
+          DATA: ${{ runner.temp }}/opsbench-plugin
+          RESULTS: ${{ runner.temp }}/opsbench-results
+        run: |
+          python "$L" setup --data-dir "$DATA" --source .
+          python "$L" doctor --data-dir "$DATA"
+          python "$L" run --data-dir "$DATA" --results-root "$RESULTS" --agent reference --per-family 1
+          python "$L" report --data-dir "$DATA" --results-root "$RESULTS"
