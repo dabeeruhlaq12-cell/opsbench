@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use OpsBench, please cite it as below."
+title: "OpsBench: a benchmark of messy, real-world business-operations tasks for AI agents"
+authors:
+  - family-names: "Ul Haq"
+    given-names: "Dabeer"
+version: 0.1.0
+date-released: 2026-12-18
+license: MIT
+repository-code: "https://github.com/dabeeruhlaq12-cell/opsbench"
