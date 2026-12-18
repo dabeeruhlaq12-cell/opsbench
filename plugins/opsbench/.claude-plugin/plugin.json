@@ -1,0 +1,14 @@
+{
+  "name": "opsbench",
+  "displayName": "OpsBench",
+  "version": "0.2.0",
+  "description": "Score a Claude agent on OpsBench, a benchmark of messy small-business operations tasks: set up, estimate, run on the public split, and explain every failed check.",
+  "author": {
+    "name": "Dabeer Ul Haq",
+    "url": "https://github.com/dabeeruhlaq12-cell"
+  },
+  "homepage": "https://github.com/dabeeruhlaq12-cell/opsbench/tree/main/plugins/opsbench",
+  "repository": "https://github.com/dabeeruhlaq12-cell/opsbench",
+  "license": "MIT",
+  "keywords": ["benchmark", "evaluation", "agents", "operations", "opsbench"]
+}
