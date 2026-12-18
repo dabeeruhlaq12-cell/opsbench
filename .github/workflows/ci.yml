@@ -55,6 +55,14 @@ jobs:
         run: |
           claude plugin validate --strict plugins/opsbench
           claude plugin validate --strict .
+      - name: The pinned OpsBench source has the plugin's version
+        run: |
+          load="import importlib.util as u; s = u.spec_from_file_location('p', 'plugins/opsbench/scripts/opsbench_plugin.py'); m = u.module_from_spec(s); s.loader.exec_module(m)"
+          src=$(python -c "$load; print(m.DEFAULT_SOURCE)")
+          want=$(python -c "$load; print(m.PLUGIN_VERSION)")
+          got=$(curl -fsSL "$src" | tar -xzO --wildcards '*/pyproject.toml' | sed -n 's/^version = "\(.*\)"$/\1/p')
+          echo "pinned $src has opsbench $got; plugin is $want"
+          test -n "$got" && test "$got" = "$want"
       - name: Launcher smoke test (fresh environment, reference agent)
         env:
           L: plugins/opsbench/scripts/opsbench_plugin.py

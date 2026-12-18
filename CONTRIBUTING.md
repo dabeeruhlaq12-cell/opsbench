@@ -33,8 +33,10 @@ make lint test verify
 
 The version appears in five places, and `tests/test_plugin.py` fails if they disagree: `pyproject.toml`,
 `src/opsbench/__init__.py`, `CITATION.cff`, `plugins/opsbench/.claude-plugin/plugin.json`, and
-`PLUGIN_VERSION` and `DEFAULT_SOURCE` in `plugins/opsbench/scripts/opsbench_plugin.py`. The plugin installs
-the tagged release, so tag the release commit `vX.Y.Z` and push the tag.
+`PLUGIN_VERSION` in `plugins/opsbench/scripts/opsbench_plugin.py`. The plugin installs OpsBench from
+`DEFAULT_SOURCE` in the same file: a GitHub archive pinned to a full commit SHA, so it cannot move. After the
+release commit is on `main`, point `DEFAULT_SOURCE` at it in a follow-up commit. CI downloads the pinned
+archive and fails if its version differs from the plugin's.
 
 ## Changing the plugin
 

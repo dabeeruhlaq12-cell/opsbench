@@ -32,7 +32,9 @@ from pathlib import Path
 
 PLUGIN_VERSION = "0.2.0"
 MIN_OPSBENCH = (0, 2, 0)
-DEFAULT_SOURCE = "https://github.com/dabeeruhlaq12-cell/opsbench/archive/refs/tags/v0.2.0.tar.gz"
+# The OpsBench release the plugin installs, pinned to a commit so it cannot move.
+# CI checks that the package version in this archive matches PLUGIN_VERSION.
+DEFAULT_SOURCE = "https://github.com/dabeeruhlaq12-cell/opsbench/archive/1f94cacfe6e5c443f8bca35ba5d1c7648828298b.tar.gz"
 DEFAULT_RESULTS_ROOT = "opsbench-results"
 DEFAULT_PER_FAMILY = 3  # one instance of each difficulty per family: 30 in all
 FULL_PER_FAMILY = 10

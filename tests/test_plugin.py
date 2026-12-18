@@ -49,7 +49,8 @@ def test_versions_agree():
     manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
     assert manifest["name"] == "opsbench"
     assert manifest["version"] == opsbench.__version__ == launcher.PLUGIN_VERSION
-    assert launcher.DEFAULT_SOURCE.endswith(f"/v{opsbench.__version__}.tar.gz")
+    # Pinned to a full commit SHA; CI downloads it and checks its version.
+    assert re.fullmatch(r"https://github\.com/dabeeruhlaq12-cell/opsbench/archive/[0-9a-f]{40}\.tar\.gz", launcher.DEFAULT_SOURCE)
     assert re.search(rf'^version = "{re.escape(opsbench.__version__)}"$', (ROOT / "pyproject.toml").read_text(), re.M)
     assert re.search(rf"^version: {re.escape(opsbench.__version__)}$", (ROOT / "CITATION.cff").read_text(), re.M)
     assert launcher.version_tuple(opsbench.__version__) >= launcher.MIN_OPSBENCH
